@@ -2,6 +2,7 @@ package user
 
 import (
 	"go_auth_pg/internal/app"
+	"go_auth_pg/internal/audit"
 
 	"github.com/gin-gonic/gin"
 )
@@ -9,7 +10,8 @@ import (
 func RegisterRoutes(api *gin.RouterGroup, a *app.App, authMiddleware gin.HandlerFunc, requireAdmin gin.HandlerFunc) {
 	repo := NewRepo(a.Postgres)
 	service := NewService(repo)
-	handler := NewHandler(service)
+	auditRepo := audit.NewRepo(a.Postgres)
+	handler := NewHandler(service, auditRepo)
 
 	users := api.Group("/users")
 	users.Use(authMiddleware)
@@ -22,4 +24,3 @@ func RegisterRoutes(api *gin.RouterGroup, a *app.App, authMiddleware gin.Handler
 	admin.PATCH("/users/:id", handler.UpdateUser)
 	admin.DELETE("/users/:id", handler.DeleteUser)
 }
-

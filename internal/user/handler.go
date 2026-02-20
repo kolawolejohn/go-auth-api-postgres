@@ -5,15 +5,18 @@ import (
 	"net/http"
 	"strconv"
 
+	"go_auth_pg/internal/audit"
+
 	"github.com/gin-gonic/gin"
 )
 
 type Handler struct {
 	service *Service
+	audit   *audit.Repo
 }
 
-func NewHandler(service *Service) *Handler {
-	return &Handler{service: service}
+func NewHandler(service *Service, auditRepo *audit.Repo) *Handler {
+	return &Handler{service: service, audit: auditRepo}
 }
 
 func (h *Handler) Me(c *gin.Context) {
@@ -148,6 +151,37 @@ func (h *Handler) UpdateUser(c *gin.Context) {
 		return
 	}
 
+	if h.audit != nil {
+		actorIDStr, _ := c.Get("auth.userId")
+		actorRole, _ := c.Get("auth.role")
+
+		var actorIDPtr *int64
+
+		if s, ok := actorIDStr.(string); ok && s != "" {
+			if v, err := strconv.ParseInt(s, 10, 64); err == nil {
+				actorIDPtr = &v
+			}
+		}
+
+		roleStr := ""
+		if r, ok := actorRole.(string); ok {
+			roleStr = r
+		}
+
+		metadata := map[string]any{
+			"updated_fields": updatedFieldsFromInput(input),
+		}
+
+		_ = h.audit.Log(c.Request.Context(), audit.Entry{
+			Action:     "user.update",
+			ActorID:    actorIDPtr,
+			ActorRole:  roleStr,
+			TargetType: "user",
+			TargetID:   id,
+			Metadata:   metadata,
+		})
+	}
+
 	c.JSON(http.StatusOK, user)
 }
 
@@ -173,6 +207,45 @@ func (h *Handler) DeleteUser(c *gin.Context) {
 		return
 	}
 
+	if h.audit != nil {
+		actorIDStr, _ := c.Get("auth.userId")
+		actorRole, _ := c.Get("auth.role")
+
+		var actorIDPtr *int64
+
+		if s, ok := actorIDStr.(string); ok && s != "" {
+			if v, err := strconv.ParseInt(s, 10, 64); err == nil {
+				actorIDPtr = &v
+			}
+		}
+
+		roleStr := ""
+		if r, ok := actorRole.(string); ok {
+			roleStr = r
+		}
+
+		_ = h.audit.Log(c.Request.Context(), audit.Entry{
+			Action:     "user.delete",
+			ActorID:    actorIDPtr,
+			ActorRole:  roleStr,
+			TargetType: "user",
+			TargetID:   id,
+			Metadata:   nil,
+		})
+	}
+
 	c.Status(http.StatusNoContent)
 }
 
+func updatedFieldsFromInput(input UserUpdateInput) []string {
+	fields := []string{}
+
+	if input.Name != nil {
+		fields = append(fields, "name")
+	}
+	if input.Role != nil {
+		fields = append(fields, "role")
+	}
+
+	return fields
+}

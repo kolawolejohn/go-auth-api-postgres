@@ -13,6 +13,7 @@ import (
 type App struct {
 	Config   config.Config
 	Postgres *db.Postgres
+	Redis    *db.Redis
 	Logger   *zap.Logger
 }
 
@@ -31,9 +32,15 @@ func New(ctx context.Context) (*App, error) {
 		return nil, fmt.Errorf("migration failed")
 	}
 
+	redisCli, err := db.NewRedis(ctx, cfg)
+	if err != nil {
+		return nil, err
+	}
+
 	return &App{
 		Config:   cfg,
 		Postgres: pg,
+		Redis:    redisCli,
 	}, nil
 }
 
@@ -41,6 +48,12 @@ func (a *App) Close(ctx context.Context) error {
 	if a.Postgres != nil {
 		if err := a.Postgres.Close(); err != nil {
 			return fmt.Errorf("failed to close postgres connection")
+		}
+	}
+
+	if a.Redis != nil {
+		if err := a.Redis.Close(); err != nil {
+			return fmt.Errorf("failed to close redis connection")
 		}
 	}
 

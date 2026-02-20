@@ -1,0 +1,30 @@
+notes
+.env
+
+# Binaries
+/cmd/api/api
+/bin/
+
+# Build artifacts
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+
+# Go workspaces
+go.work
+
+# IDE/editor files
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# macOS
+.DS_Store
+
+# Air (live-reload) temporary files
+tmp/

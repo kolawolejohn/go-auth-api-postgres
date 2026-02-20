@@ -1,18 +1,21 @@
 package httpserver
 
 import (
+	"time"
+
 	"go_auth_pg/internal/app"
 	"go_auth_pg/internal/auth"
 	httpmw "go_auth_pg/internal/http/middleware"
 	"go_auth_pg/internal/user"
 
 	"github.com/gin-gonic/gin"
+	"github.com/prometheus/client_golang/prometheus/promhttp"
 )
 
 func NewRouter(a *app.App) *gin.Engine {
 	r := gin.New()
 
-	r.Use(gin.Recovery())
+	r.Use(httpmw.Metrics(), gin.Recovery())
 
 	r.GET("/health", func(c *gin.Context) {
 		c.JSON(200, gin.H{
@@ -20,9 +23,18 @@ func NewRouter(a *app.App) *gin.Engine {
 		})
 	})
 
+	r.GET("/metrics", gin.WrapH(promhttp.Handler()))
+
 	api := r.Group("/api/v1")
 
-	auth.RegisterRoutes(api, a)
+	loginLimiter := httpmw.RateLimit(httpmw.RateLimiterConfig{
+		Redis:     a.Redis,
+		Requests:  5,
+		Window:    1 * time.Minute,
+		KeyPrefix: "rl",
+	})
+
+	auth.RegisterRoutes(api, a, loginLimiter)
 
 	userRepo := user.NewRepo(a.Postgres)
 

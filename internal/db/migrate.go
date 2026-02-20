@@ -31,5 +31,21 @@ CREATE TABLE IF NOT EXISTS users (
 		return fmt.Errorf("migrate users table failed: %w", err)
 	}
 
+	_, err = pg.Pool.Exec(ctx, `
+CREATE TABLE IF NOT EXISTS audit_logs (
+    id          BIGSERIAL PRIMARY KEY,
+    action      TEXT        NOT NULL,
+    actor_id    BIGINT,
+    actor_role  TEXT,
+    target_type TEXT        NOT NULL,
+    target_id   TEXT        NOT NULL,
+    metadata    JSONB       NOT NULL,
+    created_at  TIMESTAMPTZ NOT NULL
+);
+`)
+	if err != nil {
+		return fmt.Errorf("migrate audit_logs table failed: %w", err)
+	}
+
 	return nil
 }
